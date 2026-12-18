@@ -1,4 +1,4 @@
-WROAKTYW — System Voucherów i Kodów QR (v15)
+WROAKTYW — System Voucherów i Kodów QR (v16)
 
 ZAWARTOŚĆ PACZKI
 - schema.sql            — gotowa migracja dla Supabase (tabele + funkcje RPC + RLS)
@@ -76,3 +76,7 @@ NOWOŚĆ W v15
   * Usuwanie oferty przez RPC delete_offer oraz pojedynczego kodu przez RPC delete_voucher
 - Przycisk „Wyczyść demo” w trybie Supabase zmienia się na „Odśwież”.
 - Naprawiono linkowanie QR (korzysta teraz z cfg.REDEEM_BASE_URL).
+
+NOWOŚĆ W v16
+- Dodano wbudowaną ikonę strony (favicon SVG + apple-touch-icon + theme-color) do admin-vouchery.html, kasa.html oraz index.html.
+- Zakładki w przeglądarce oraz skróty na ekranie głównym telefonu mają teraz ikonę WROAKTYW zamiast domyślnego globusa.
