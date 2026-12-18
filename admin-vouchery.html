@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WROAKTYW Admin · Generator Voucherów QR</title>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  :root{
+    --ink:#170668; --ink-soft:#4B4476; --paper:#F5F5F7; --surface:#FFFFFF; --surface-2:#F2F2F7;
+    --line:rgba(23,6,104,.09); --line-strong:rgba(23,6,104,.16); --muted:#6E6894;
+    --blue:#0071E3; --green:#28A745; --gold:#F5A623; --red:#D93025;
+    --shadow:0 4px 20px rgba(23,6,104,.05), 0 1px 2px rgba(23,6,104,.03);
+    --ease:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box}
+  html,body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px; line-height:1.45; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px; margin:0 auto; padding:24px 20px 60px}
+  header{
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;
+    margin-bottom:22px;
+  }
+  .brand h1{margin:0; font-size:24px; letter-spacing:-.025em; font-weight:700}
+  .brand p{margin:3px 0 0; color:var(--muted); font-size:14px}
+  .mode-pill{
+    display:inline-flex; align-items:center; gap:7px; padding:6px 13px; border-radius:999px;
+    font-size:13px; font-weight:600; background:#FFF4D9; color:#7A5200; border:1px solid rgba(245,166,35,.32);
+  }
+  .mode-pill.live{background:#E8F7EC; color:#17613A; border-color:rgba(40,167,69,.28)}
+  .grid{display:grid; grid-template-columns:360px 1fr; gap:20px; align-items:start}
+  @media (max-width:900px){ .grid{grid-template-columns:1fr} }
+  .card{
+    background:var(--surface); border:1px solid var(--line); border-radius:22px;
+    padding:20px; box-shadow:var(--shadow);
+  }
+  .card h2{margin:0 0 14px; font-size:17px; letter-spacing:-.015em}
+  label.f{display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:12px}
+  input,select,textarea{
+    width:100%; margin-top:5px; padding:10px 12px; border-radius:12px;
+    border:1px solid var(--line-strong); background:var(--surface-2); color:var(--ink);
+    font:inherit; font-weight:500; transition:background .15s var(--ease), border-color .15s var(--ease);
+  }
+  input:focus,select:focus,textarea:focus{outline:none; background:#fff; border-color:var(--blue)}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    border:0; border-radius:13px; padding:11px 16px; cursor:pointer;
+    font:inherit; font-weight:600; font-size:14px; background:var(--ink); color:#fff;
+    transition:transform .12s var(--ease), opacity .15s var(--ease);
+  }
+  .btn:active{transform:scale(.97)}
+  .btn.primary{width:100%; min-height:46px; background:var(--blue); box-shadow:0 4px 14px rgba(0,113,227,.26)}
+  .btn.ghost{background:#fff; color:var(--ink); border:1px solid var(--line-strong)}
+  .btn.sm{padding:6px 11px; font-size:12px; border-radius:10px}
+  .btn.danger{background:#FFF5F5; color:var(--red); border:1px solid rgba(217,48,37,.22)}
+  .stats{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px}
+  .stat{
+    background:var(--surface-2); border-radius:16px; padding:12px; text-align:center;
+  }
+  .stat b{display:block; font-size:22px; font-variant-numeric:tabular-nums; letter-spacing:-.02em}
+  .stat span{font-size:12px; color:var(--muted); font-weight:600}
+  .offers-list{display:flex; flex-direction:column; gap:12px}
+  .offer-item{
+    border:1px solid var(--line); border-radius:18px; padding:14px 16px;
+    background:#fff; transition:border-color .15s var(--ease);
+  }
+  .offer-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px}
+  .offer-title{font-weight:700; font-size:16px; margin:0}
+  .offer-meta{font-size:12px; color:var(--muted); margin-top:2px}
+  .offer-actions{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
+  .voucher-table{width:100%; border-collapse:collapse; margin-top:12px; font-size:13px}
+  .voucher-table th{
+    text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em;
+    color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line);
+  }
+  .voucher-table td{padding:8px; border-bottom:1px solid var(--line); vertical-align:middle}
+  .voucher-table tr:last-child td{border-bottom:0}
+  .token{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:600; font-size:12px; letter-spacing:.04em}
+  .badge{display:inline-block; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700}
+  .badge.available{background:#EBF4FF; color:#0055B3}
+  .badge.assigned{background:#FFF4D9; color:#7A5200}
+  .badge.used{background:#E8F7EC; color:#17613A}
+  .badge.expired{background:#FDECEC; color:#9A2A2A}
+  .empty{color:var(--muted); font-size:14px; padding:16px 0; text-align:center}
+
+  /* Modal podglądu QR */
+  .modal{
+    position:fixed; inset:0; background:rgba(17,12,48,.45);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    display:flex; align-items:center; justify-content:center; padding:16px; z-index:50;
+  }
+  .modal[hidden]{display:none}
+  .modal-card{
+    background:#fff; border-radius:26px; padding:24px; max-width:360px; width:100%;
+    text-align:center; box-shadow:0 20px 60px rgba(23,6,104,.22);
+  }
+  .modal-card h3{margin:0 0 4px; font-size:18px}
+  .modal-card p{margin:0 0 16px; font-size:13px; color:var(--muted)}
+  #qrBox{
+    display:inline-flex; padding:14px; background:#fff; border:1px solid var(--line);
+    border-radius:18px; margin-bottom:12px;
+  }
+  .modal-link{
+    font-size:11px; word-break:break-all; color:var(--muted);
+    background:var(--surface-2); padding:8px 10px; border-radius:10px; margin-bottom:14px;
+  }
+  .modal-actions{display:flex; gap:8px; justify-content:center; flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>Generator Voucherów QR</h1>
+      <p>Panel administratora WROAKTYW — automatyczne kody do katalogu i wydruku</p>
+    </div>
+    <span class="mode-pill" id="modePill">Tryb testowy (bez Supabase)</span>
+  </header>
+
+  <div class="grid">
+    <!-- Lewa kolumna: formularz nowej oferty -->
+    <section class="card">
+      <h2>Nowa oferta + pula kodów</h2>
+      <form id="offerForm">
+        <label class="f">Nazwa partnera
+          <input type="text" id="partnerName" required placeholder="np. Kawiarnia Rynek">
+        </label>
+        <label class="f">4-cyfrowy PIN partnera (opcjonalnie)
+          <input type="text" id="partnerPin" maxlength="4" inputmode="numeric" placeholder="np. 1234">
+        </label>
+        <label class="f">Tytuł vouchera
+          <input type="text" id="offerTitle" required placeholder="np. Kawa gratis przy cieście">
+        </label>
+        <div class="row2">
+          <label class="f">Koszt (WRONY)
+            <input type="number" id="offerCost" min="1" value="15" required>
+          </label>
+          <label class="f">Liczba kodów
+            <input type="number" id="offerQty" min="1" max="100" value="5" required>
+          </label>
+        </div>
+        <label class="f">Data ważności
+          <input type="date" id="offerExpiry" required>
+        </label>
+        <button class="btn primary" type="submit" id="submitBtn">Utwórz ofertę i wygeneruj kody</button>
+        <div id="formMsg" style="margin-top:10px; font-size:13px; font-weight:600; min-height:1.2em;"></div>
+      </form>
+      <p style="margin:12px 0 0; font-size:12px; color:var(--muted)">
+        W trybie testowym dane zapisują się w pamięci tej przeglądarki — możesz od razu kliknąć „Otwórz kasę” przy dowolnym tokenie, aby przetestować realizację w <b>kasa.html</b>.
+      </p>
+    </section>
+
+    <!-- Prawa kolumna: statystyki i lista ofert -->
+    <section class="card">
+      <div class="stats">
+        <div class="stat"><b id="stOffers">0</b><span>Oferty</span></div>
+        <div class="stat"><b id="stActive">0</b><span>Wolne / aktywne</span></div>
+        <div class="stat"><b id="stUsed">0</b><span>Zrealizowane</span></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
+        <h2 style="margin:0">Wygenerowane oferty i kody</h2>
+        <button class="btn ghost sm" id="clearDemoBtn" type="button">Wyczyść dane testowe</button>
+      </div>
+      <div id="offersList" class="offers-list"></div>
+    </section>
+  </div>
+</div>
+
+<!-- Modal podglądu QR -->
+<div class="modal" id="qrModal" hidden>
+  <div class="modal-card">
+    <h3 id="qrTitle">Kod QR vouchera</h3>
+    <p id="qrSub">Zeskanuj aparatem telefonu</p>
+    <div id="qrBox"></div>
+    <div class="modal-link" id="qrLink"></div>
+    <div class="modal-actions">
+      <button class="btn ghost sm" id="qrDownloadBtn" type="button">Pobierz PNG</button>
+      <a class="btn sm" id="qrTestLink" href="#" target="_blank" style="text-decoration:none">Otwórz kasę</a>
+      <button class="btn ghost sm" id="qrCloseBtn" type="button">Zamknij</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const LS_KEY = 'wroaktyw_vouchers_demo_v1';
+  const cfg = window.WROAKTYW_CONFIG || {};
+  const isLive = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
+
+  // Domyślna data ważności: +30 dni
+  const d = new Date(); d.setDate(d.getDate() + 30);
+  document.getElementById('offerExpiry').value = d.toISOString().slice(0, 10);
+
+  if (isLive) {
+    const pill = document.getElementById('modePill');
+    pill.textContent = 'Połączono z Supabase';
+    pill.classList.add('live');
+  }
+
+  let memStore = { offers: [], vouchers: [] };
+  let storageOk = true;
+  function loadStore() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) return JSON.parse(raw);
+      return memStore;
+    } catch {
+      storageOk = false;
+      return memStore;
+    }
+  }
+  function saveStore(data) {
+    memStore = data;
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(data));
+      storageOk = true;
+    } catch {
+      storageOk = false;
+    }
+  }
+  function showMsg(text, isErr = false) {
+    const el = document.getElementById('formMsg');
+    if (!el) return;
+    el.style.color = isErr ? '#D93025' : '#17613A';
+    el.textContent = text;
+  }
+  function genToken(len = 16) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      const arr = new Uint8Array(len);
+      window.crypto.getRandomValues(arr);
+      return Array.from(arr, x => chars[x % chars.length]).join('');
+    }
+    let out = '';
+    for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+  function redeemUrl(token) {
+    // W trybie testowym używamy lokalnego kasa.html, żeby kliknięcie od razu działało
+    if (!isLive) {
+      const base = location.href.replace(/admin-vouchery\.html.*$/, 'kasa.html');
+      return `${base}?token=${encodeURIComponent(token)}`;
+    }
+    return `${(cfg.BASE_REDEEM_URL || 'https://kasa.wroaktyw.pl').replace(/\/$/, '')}/?token=${encodeURIComponent(token)}`;
+  }
+
+  const STATUS_PL = {
+    available: 'Wolny',
+    assigned: 'Przypisany',
+    used: 'Zrealizowany',
+    expired: 'Wygasł'
+  };
+
+  function render() {
+    const db = loadStore();
+    const listEl = document.getElementById('offersList');
+    document.getElementById('stOffers').textContent = db.offers.length;
+    document.getElementById('stActive').textContent = db.vouchers.filter(v => v.status === 'available' || v.status === 'assigned').length;
+    document.getElementById('stUsed').textContent = db.vouchers.filter(v => v.status === 'used').length;
+
+    if (!db.offers.length) {
+      listEl.innerHTML = '<div class="empty">Brak ofert. Utwórz pierwszą ofertę po lewej stronie, aby wygenerować kody QR.</div>';
+      return;
+    }
+
+    listEl.innerHTML = db.offers.map(o => {
+      const vs = db.vouchers.filter(v => v.offerId === o.id);
+      const rows = vs.map(v => {
+        const exp = new Date(o.expiresAt + 'T23:59:59') < new Date();
+        const st = v.status === 'used' ? 'used' : (exp ? 'expired' : v.status);
+        const dt = v.usedAt ? new Date(v.usedAt).toLocaleString('pl-PL') : '—';
+        return `
+          <tr>
+            <td class="token">${v.token}</td>
+            <td><span class="badge ${st}">${STATUS_PL[st]}</span></td>
+            <td>${dt}</td>
+            <td style="text-align:right; white-space:nowrap">
+              <button class="btn ghost sm" data-qr="${v.token}" data-title="${o.title.replace(/"/g,'&quot;')}" data-partner="${o.partnerName.replace(/"/g,'&quot;')}">QR</button>
+              <a class="btn sm" href="${redeemUrl(v.token)}" target="_blank" style="text-decoration:none">Kasa</a>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="offer-item">
+          <div class="offer-head">
+            <div>
+              <p class="offer-title">${o.title}</p>
+              <div class="offer-meta">${o.partnerName} · ${o.costWrony} WRON · Ważne do: ${o.expiresAt}${o.pinCode ? ' · PIN: ' + o.pinCode : ''}</div>
+            </div>
+            <button class="btn ghost sm" data-add="${o.id}">+5 kodów</button>
+          </div>
+          <table class="voucher-table">
+            <thead><tr><th>Token</th><th>Status</th><th>Zrealizowano</th><th style="text-align:right">Akcje</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }).join('');
+  }
+
+  document.getElementById('offerForm').addEventListener('submit', e => {
+    e.preventDefault();
+    try {
+      const partnerName = document.getElementById('partnerName').value.trim();
+      const offerTitle = document.getElementById('offerTitle').value.trim();
+      const pinRaw = document.getElementById('partnerPin').value.trim();
+      if (!partnerName || !offerTitle) {
+        showMsg('Uzupełnij nazwę partnera i tytuł vouchera.', true);
+        return;
+      }
+      if (pinRaw && !/^\d{4}$/.test(pinRaw)) {
+        showMsg('PIN musi składać się z dokładnie 4 cyfr (albo zostaw pole puste).', true);
+        return;
+      }
+      const db = loadStore();
+      const offerId = 'off_' + Date.now();
+      const qty = Math.max(1, Math.min(100, parseInt(document.getElementById('offerQty').value, 10) || 1));
+
+      db.offers.unshift({
+        id: offerId,
+        partnerName,
+        pinCode: pinRaw || null,
+        title: offerTitle,
+        costWrony: parseInt(document.getElementById('offerCost').value, 10) || 1,
+        expiresAt: document.getElementById('offerExpiry').value,
+        createdAt: new Date().toISOString()
+      });
+
+      for (let i = 0; i < qty; i++) {
+        db.vouchers.push({
+          id: 'v_' + Date.now() + '_' + i,
+          offerId,
+          token: genToken(16),
+          status: 'available',
+          usedAt: null,
+          createdAt: new Date().toISOString()
+        });
+      }
+      saveStore(db);
+      e.target.reset();
+      document.getElementById('offerCost').value = 15;
+      document.getElementById('offerQty').value = 5;
+      document.getElementById('offerExpiry').value = d.toISOString().slice(0, 10);
+      render();
+      showMsg(storageOk
+        ? `Utworzono ofertę i wygenerowano ${qty} kodów.`
+        : `Wygenerowano ${qty} kodów (pamięć przeglądarki zablokowana — otwórz plik przez Chrome/Safari po rozpakowaniu ZIP, aby dane zapisały się dla kasa.html).`
+      , !storageOk);
+    } catch (err) {
+      showMsg('Błąd: ' + (err && err.message ? err.message : err), true);
+    }
+  });
+
+  document.getElementById('offersList').addEventListener('click', e => {
+    const addId = e.target.getAttribute('data-add');
+    if (addId) {
+      const db = loadStore();
+      for (let i = 0; i < 5; i++) {
+        db.vouchers.push({
+          id: 'v_' + Date.now() + '_' + i,
+          offerId: addId,
+          token: genToken(16),
+          status: 'available',
+          usedAt: null,
+          createdAt: new Date().toISOString()
+        });
+      }
+      saveStore(db);
+      render();
+      return;
+    }
+
+    const tok = e.target.getAttribute('data-qr');
+    if (tok) {
+      const url = redeemUrl(tok);
+      document.getElementById('qrTitle').textContent = e.target.getAttribute('data-title');
+      document.getElementById('qrSub').textContent = e.target.getAttribute('data-partner') + ' · ' + tok;
+      document.getElementById('qrLink').textContent = url;
+      document.getElementById('qrTestLink').href = url;
+      const box = document.getElementById('qrBox');
+      box.innerHTML = '';
+      if (window.QRCode) {
+        new QRCode(box, { text: url, width: 210, height: 210, colorDark: '#170668', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+      } else {
+        box.textContent = 'Brak połączenia z biblioteką QR (CDN). Token: ' + tok;
+      }
+      document.getElementById('qrModal').hidden = false;
+    }
+  });
+
+  document.getElementById('qrCloseBtn').addEventListener('click', () => {
+    document.getElementById('qrModal').hidden = true;
+  });
+  document.getElementById('qrModal').addEventListener('click', e => {
+    if (e.target.id === 'qrModal') e.target.hidden = true;
+  });
+  document.getElementById('qrDownloadBtn').addEventListener('click', () => {
+    const canvas = document.querySelector('#qrBox canvas');
+    const img = document.querySelector('#qrBox img');
+    const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : null);
+    if (!dataUrl) return;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = 'wroaktyw-qr-' + document.getElementById('qrSub').textContent.split(' · ').pop() + '.png';
+    a.click();
+  });
+
+  document.getElementById('clearDemoBtn').addEventListener('click', () => {
+    if (confirm('Usunąć wszystkie testowe oferty i kody QR z tej przeglądarki?')) {
+      localStorage.removeItem(LS_KEY);
+      render();
+    }
+  });
+
+  window.addEventListener('storage', render);
+  render();
+})();
+</script>
+</body>
+</html>
