@@ -70,7 +70,20 @@
     background:#fff; transition:border-color .15s var(--ease);
   }
   .offer-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px}
+  .offer-title-row{display:flex; align-items:center; flex-wrap:wrap; gap:8px}
+  .partner-pill{
+    display:inline-flex; align-items:center; padding:3px 10px; border-radius:999px;
+    font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+    background:#EBF4FF; color:#0055B3; border:1px solid rgba(0,113,227,.18);
+  }
   .offer-title{font-weight:700; font-size:16px; margin:0}
+  .search-wrap{margin-bottom:14px}
+  .search-input{
+    width:100%; margin:0; padding:10px 14px; border-radius:12px;
+    border:1px solid var(--line-strong); background:var(--surface-2);
+    font:inherit; font-size:14px; color:var(--ink);
+  }
+  .search-input:focus{outline:none; background:#fff; border-color:var(--blue)}
   .offer-meta{font-size:12px; color:var(--muted); margin-top:2px}
   .offer-actions{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
   .voucher-table{width:100%; border-collapse:collapse; margin-top:12px; font-size:13px}
@@ -86,6 +99,15 @@
   .badge.assigned{background:#FFF4D9; color:#7A5200}
   .badge.used{background:#E8F7EC; color:#17613A}
   .badge.expired{background:#FDECEC; color:#9A2A2A}
+  .cat-pill{
+    display:inline-flex; align-items:center; padding:3px 10px; border-radius:999px;
+    font-size:11px; font-weight:700; letter-spacing:.02em;
+  }
+  .cat-pill.catalog{background:#F2F2F7; color:#4B4476}
+  .cat-pill.monthly_league{background:#F3E8FF; color:#6B21A8}
+  .cat-pill.league_gold{background:#FEF3C7; color:#92400E}
+  .cat-pill.league_silver{background:#E5E7EB; color:#374151}
+  .cat-pill.league_bronze{background:#FFEDD5; color:#9A3412}
   .empty{color:var(--muted); font-size:14px; padding:16px 0; text-align:center}
 
   /* Modal podglądu QR */
@@ -130,9 +152,6 @@
         <label class="f">Nazwa partnera
           <input type="text" id="partnerName" required placeholder="np. Kawiarnia Rynek">
         </label>
-        <label class="f">4-cyfrowy PIN partnera (opcjonalnie)
-          <input type="text" id="partnerPin" maxlength="4" inputmode="numeric" placeholder="np. 1234">
-        </label>
         <label class="f">Tytuł vouchera
           <input type="text" id="offerTitle" required placeholder="np. Kawa gratis przy cieście">
         </label>
@@ -144,6 +163,18 @@
             <input type="number" id="offerQty" min="1" max="100" value="5" required>
           </label>
         </div>
+        <label class="f">Przypisanie vouchera
+          <select id="offerAssignment">
+            <option value="catalog">Główny katalog korzyści</option>
+            <option value="monthly_league">Liga miesięczna (wybierz miesiąc)</option>
+            <option value="league_gold">Liga złota</option>
+            <option value="league_silver">Liga srebrna</option>
+            <option value="league_bronze">Liga brązowa</option>
+          </select>
+        </label>
+        <label class="f" id="leagueMonthWrap" hidden>Miesiąc ligi
+          <input type="month" id="offerLeagueMonth">
+        </label>
         <label class="f">Data ważności
           <input type="date" id="offerExpiry" required>
         </label>
@@ -162,9 +193,12 @@
         <div class="stat"><b id="stActive">0</b><span>Wolne / aktywne</span></div>
         <div class="stat"><b id="stUsed">0</b><span>Zrealizowane</span></div>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px">
         <h2 style="margin:0">Wygenerowane oferty i kody</h2>
         <button class="btn ghost sm" id="clearDemoBtn" type="button">Wyczyść dane testowe</button>
+      </div>
+      <div class="search-wrap">
+        <input class="search-input" type="search" id="partnerFilter" placeholder="Szukaj po nazwie partnera lub tytule vouchera…">
       </div>
       <div id="offersList" class="offers-list"></div>
     </section>
@@ -195,6 +229,34 @@
   // Domyślna data ważności: +30 dni
   const d = new Date(); d.setDate(d.getDate() + 30);
   document.getElementById('offerExpiry').value = d.toISOString().slice(0, 10);
+  const nowMonth = new Date().toISOString().slice(0, 7);
+  const monthInput = document.getElementById('offerLeagueMonth');
+  if (monthInput) monthInput.value = nowMonth;
+
+  const assignSel = document.getElementById('offerAssignment');
+  const monthWrap = document.getElementById('leagueMonthWrap');
+  function syncMonthVisibility() {
+    if (!assignSel || !monthWrap) return;
+    monthWrap.hidden = assignSel.value !== 'monthly_league';
+  }
+  assignSel?.addEventListener('change', syncMonthVisibility);
+  syncMonthVisibility();
+
+  const ASSIGN_PL = {
+    catalog: 'Katalog korzyści',
+    monthly_league: 'Liga miesięczna',
+    league_gold: 'Liga złota',
+    league_silver: 'Liga srebrna',
+    league_bronze: 'Liga brązowa'
+  };
+  function formatAssignLabel(o) {
+    const type = o.assignmentType || 'catalog';
+    const base = ASSIGN_PL[type] || 'Katalog korzyści';
+    if (type === 'monthly_league' && o.leagueMonth) {
+      return `${base}: ${o.leagueMonth}`;
+    }
+    return base;
+  }
 
   if (isLive) {
     const pill = document.getElementById('modePill');
@@ -263,13 +325,29 @@
     document.getElementById('stActive').textContent = db.vouchers.filter(v => v.status === 'available' || v.status === 'assigned').length;
     document.getElementById('stUsed').textContent = db.vouchers.filter(v => v.status === 'used').length;
 
+    const q = (document.getElementById('partnerFilter')?.value || '').trim().toLowerCase();
+    const filtered = q
+      ? db.offers.filter(o =>
+          (o.partnerName || '').toLowerCase().includes(q) ||
+          (o.title || '').toLowerCase().includes(q) ||
+          formatAssignLabel(o).toLowerCase().includes(q)
+        )
+      : db.offers;
+
     if (!db.offers.length) {
       listEl.innerHTML = '<div class="empty">Brak ofert. Utwórz pierwszą ofertę po lewej stronie, aby wygenerować kody QR.</div>';
       return;
     }
 
-    listEl.innerHTML = db.offers.map(o => {
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="empty">Brak ofert pasujących do wyszukiwania „${q.replace(/</g,'&lt;')}”.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(o => {
       const vs = db.vouchers.filter(v => v.offerId === o.id);
+      const safePartner = (o.partnerName || '').replace(/"/g, '&quot;');
+      const safeTitle = (o.title || '').replace(/"/g, '&quot;');
       const rows = vs.map(v => {
         const exp = new Date(o.expiresAt + 'T23:59:59') < new Date();
         const st = v.status === 'used' ? 'used' : (exp ? 'expired' : v.status);
@@ -277,10 +355,11 @@
         return `
           <tr>
             <td class="token">${v.token}</td>
+            <td><strong>${o.partnerName}</strong></td>
             <td><span class="badge ${st}">${STATUS_PL[st]}</span></td>
             <td>${dt}</td>
             <td style="text-align:right; white-space:nowrap">
-              <button class="btn ghost sm" data-qr="${v.token}" data-title="${o.title.replace(/"/g,'&quot;')}" data-partner="${o.partnerName.replace(/"/g,'&quot;')}">QR</button>
+              <button class="btn ghost sm" data-qr="${v.token}" data-title="${safeTitle}" data-partner="${safePartner}">QR</button>
               <a class="btn sm" href="${redeemUrl(v.token)}" target="_blank" style="text-decoration:none">Kasa</a>
             </td>
           </tr>
@@ -291,13 +370,17 @@
         <div class="offer-item">
           <div class="offer-head">
             <div>
-              <p class="offer-title">${o.title}</p>
-              <div class="offer-meta">${o.partnerName} · ${o.costWrony} WRON · Ważne do: ${o.expiresAt}${o.pinCode ? ' · PIN: ' + o.pinCode : ''}</div>
+              <div class="offer-title-row">
+                <span class="partner-pill">${o.partnerName}</span>
+                <span class="cat-pill ${o.assignmentType || 'catalog'}">${formatAssignLabel(o)}</span>
+                <p class="offer-title">${o.title}</p>
+              </div>
+              <div class="offer-meta">${o.costWrony} WRON · Ważne do: ${o.expiresAt}</div>
             </div>
             <button class="btn ghost sm" data-add="${o.id}">+5 kodów</button>
           </div>
           <table class="voucher-table">
-            <thead><tr><th>Token</th><th>Status</th><th>Zrealizowano</th><th style="text-align:right">Akcje</th></tr></thead>
+            <thead><tr><th>Token</th><th>Partner</th><th>Status</th><th>Zrealizowano</th><th style="text-align:right">Akcje</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
@@ -310,25 +393,26 @@
     try {
       const partnerName = document.getElementById('partnerName').value.trim();
       const offerTitle = document.getElementById('offerTitle').value.trim();
-      const pinRaw = document.getElementById('partnerPin').value.trim();
       if (!partnerName || !offerTitle) {
         showMsg('Uzupełnij nazwę partnera i tytuł vouchera.', true);
-        return;
-      }
-      if (pinRaw && !/^\d{4}$/.test(pinRaw)) {
-        showMsg('PIN musi składać się z dokładnie 4 cyfr (albo zostaw pole puste).', true);
         return;
       }
       const db = loadStore();
       const offerId = 'off_' + Date.now();
       const qty = Math.max(1, Math.min(100, parseInt(document.getElementById('offerQty').value, 10) || 1));
 
+      const assignmentType = document.getElementById('offerAssignment').value || 'catalog';
+      const leagueMonth = assignmentType === 'monthly_league'
+        ? (document.getElementById('offerLeagueMonth').value || nowMonth)
+        : null;
+
       db.offers.unshift({
         id: offerId,
         partnerName,
-        pinCode: pinRaw || null,
         title: offerTitle,
         costWrony: parseInt(document.getElementById('offerCost').value, 10) || 1,
+        assignmentType,
+        leagueMonth,
         expiresAt: document.getElementById('offerExpiry').value,
         createdAt: new Date().toISOString()
       });
@@ -348,6 +432,8 @@
       document.getElementById('offerCost').value = 15;
       document.getElementById('offerQty').value = 5;
       document.getElementById('offerExpiry').value = d.toISOString().slice(0, 10);
+      if (monthInput) monthInput.value = nowMonth;
+      syncMonthVisibility();
       render();
       showMsg(storageOk
         ? `Utworzono ofertę i wygenerowano ${qty} kodów.`
@@ -419,6 +505,7 @@
     }
   });
 
+  document.getElementById('partnerFilter')?.addEventListener('input', render);
   window.addEventListener('storage', render);
   render();
 })();

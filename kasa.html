@@ -44,13 +44,6 @@
   .info-row{display:flex; justify-content:space-between; gap:10px; padding:4px 0}
   .info-row span{color:var(--muted)}
   .info-row strong{color:var(--ink); text-align:right}
-  .pin-wrap{margin-bottom:14px; text-align:left}
-  .pin-wrap label{display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:5px}
-  .pin-wrap input{
-    width:100%; padding:13px 14px; border-radius:14px; border:1px solid rgba(23,6,104,.16);
-    background:var(--surface-2); font-size:22px; font-weight:700; text-align:center;
-    letter-spacing:8px; color:var(--ink);
-  }
   .btn{
     width:100%; min-height:54px; border:0; border-radius:16px; font:inherit;
     font-size:16px; font-weight:700; cursor:pointer; color:#fff;
@@ -127,10 +120,6 @@
   }
 
   function renderActive(v, o, confirmStep = false, errMsg = '') {
-    const pinBlock = o.pinCode && !confirmStep
-      ? `<div class="pin-wrap"><label for="pinIn">4-cyfrowy PIN partnera</label><input id="pinIn" type="password" inputmode="numeric" maxlength="4" placeholder="••••"></div>`
-      : '';
-
     if (confirmStep) {
       view.innerHTML = `
         <div class="eyebrow">WROAKTYW · Potwierdzenie</div>
@@ -167,20 +156,12 @@
         <div class="info-row"><span>Ważny do</span><strong>${o.expiresAt}</strong></div>
         <div class="info-row"><span>Kod</span><strong>${v.token}</strong></div>
       </div>
-      ${pinBlock}
       <button class="btn" id="redeemBtn">Zrealizuj voucher</button>
       <div class="msg" id="errMsg">${errMsg}</div>
       <div class="foot">Tryb testowy (bez Supabase)</div>
     `;
 
     document.getElementById('redeemBtn').onclick = () => {
-      if (o.pinCode) {
-        const val = (document.getElementById('pinIn')?.value || '').trim();
-        if (val !== o.pinCode) {
-          document.getElementById('errMsg').textContent = 'Nieprawidłowy 4-cyfrowy PIN partnera.';
-          return;
-        }
-      }
       renderActive(v, o, true);
     };
   }
