@@ -40,6 +40,10 @@
   .icon.active{background:#EBF4FF; color:var(--blue)}
   .icon.used{background:#E8F7EC; color:var(--green)}
   .icon.err{background:#FDECEC; color:var(--red)}
+  .voucher-hero{
+    width:100%; height:auto; display:block; margin:0 auto 16px;
+    border-radius:18px;
+  }
   h1{margin:0 0 6px; font-size:22px; letter-spacing:-.02em; line-height:1.25}
   .sub{margin:0 0 18px; color:var(--muted); font-size:14px; line-height:1.45}
   .info-box{
@@ -142,7 +146,7 @@
     const expStr = v.expiresAt ? new Date(v.expiresAt).toLocaleDateString('pl-PL') : '—';
     view.innerHTML = `
       <div class="eyebrow">WROAKTYW · Kasa partnera</div>
-      <div class="icon ok">★</div>
+      <img class="voucher-hero" src="./wroaktyw-voucher-poziomy-apple-v2.svg?v=21" alt="Voucher Wroaktyw" />
       <h1>${confirmStep ? 'Potwierdź realizację' : 'Ważny voucher'}</h1>
       <p class="sub">${confirmStep ? 'Czy na pewno chcesz oznaczyć ten voucher jako zrealizowany? Tej operacji nie można cofnąć.' : 'Pokaż ten ekran kasjerowi i kliknij poniżej, aby zrealizować.'}</p>
       <div class="info-box">
