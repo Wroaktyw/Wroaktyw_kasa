@@ -1,4 +1,4 @@
-WROAKTYW — System Voucherów i Kodów QR (v18)
+WROAKTYW — System Voucherów i Kodów QR (v19)
 
 ZAWARTOŚĆ PACZKI
 - schema.sql            — gotowa migracja dla Supabase (tabele + funkcje RPC + RLS)
@@ -88,3 +88,7 @@ NOWOŚĆ W v17
 NOWOŚĆ W v18
 - Zastąpiono uproszczoną literę „W” oryginalnym sygnetem WROAKTYW (01_WROAKTYW_Logo_znak.svg) osadzonym na białym, zaokrąglonym tle jako favicon.svg.
 - Zaktualizowano linki do ikony w admin-vouchery.html, kasa.html oraz index.html (?v=18, aby wymusić odświeżenie cache przeglądarki).
+
+NOWOŚĆ W v19
+- Podmieniono favicon.svg na oryginalny plik 01_WROAKTYW_Logo_znak.svg z całkowicie przezroczystym tłem (usunięto biały kwadrat z v18).
+- Zaktualizowano linki do ikony w admin-vouchery.html, kasa.html oraz index.html na ?v=19, aby przeglądarka wymusiła odświeżenie cache.
