@@ -20,7 +20,7 @@
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     font-size:15px; line-height:1.45; -webkit-font-smoothing:antialiased;
   }
-  .wrap{max-width:1080px; margin:0 auto; padding:24px 20px 60px}
+  .wrap{max-width:1080px; margin:0 auto; padding:24px 16px 60px; overflow-x:hidden}
   header{
     display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;
     margin-bottom:22px;
@@ -43,7 +43,7 @@
   input,select,textarea{
     width:100%; margin-top:5px; padding:10px 12px; border-radius:12px;
     border:1px solid var(--line-strong); background:var(--surface-2); color:var(--ink);
-    font:inherit; font-weight:500; transition:background .15s var(--ease), border-color .15s var(--ease);
+    font:inherit; font-size:16px; font-weight:500; transition:background .15s var(--ease), border-color .15s var(--ease);
   }
   input:focus,select:focus,textarea:focus{outline:none; background:#fff; border-color:var(--blue)}
   .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
@@ -81,7 +81,7 @@
   .search-input{
     width:100%; margin:0; padding:10px 14px; border-radius:12px;
     border:1px solid var(--line-strong); background:var(--surface-2);
-    font:inherit; font-size:14px; color:var(--ink);
+    font:inherit; font-size:16px; color:var(--ink);
   }
   .search-input:focus{outline:none; background:#fff; border-color:var(--blue)}
   .offer-meta{font-size:12px; color:var(--muted); margin-top:2px}
@@ -104,7 +104,6 @@
     font-size:11px; font-weight:700; letter-spacing:.02em;
   }
   .cat-pill.catalog{background:#F2F2F7; color:#4B4476}
-  .cat-pill.monthly_league{background:#F3E8FF; color:#6B21A8}
   .cat-pill.league_gold{background:#FEF3C7; color:#92400E}
   .cat-pill.league_silver{background:#E5E7EB; color:#374151}
   .cat-pill.league_bronze{background:#FFEDD5; color:#9A3412}
@@ -163,18 +162,22 @@
             <input type="number" id="offerQty" min="1" max="100" value="5" required>
           </label>
         </div>
-        <label class="f">Przypisanie vouchera
+        <label class="f">Przeznaczenie vouchera
           <select id="offerAssignment">
-            <option value="catalog">Główny katalog korzyści</option>
-            <option value="monthly_league">Liga miesięczna (wybierz miesiąc)</option>
-            <option value="league_gold">Liga złota</option>
-            <option value="league_silver">Liga srebrna</option>
-            <option value="league_bronze">Liga brązowa</option>
+            <option value="catalog">Główny katalog korzyści (za WRONY z Salda)</option>
+            <option value="league_gold">Nagroda — Liga Złota</option>
+            <option value="league_silver">Nagroda — Liga Srebrna</option>
+            <option value="league_bronze">Nagroda — Liga Brązowa</option>
           </select>
         </label>
-        <label class="f" id="leagueMonthWrap" hidden>Miesiąc ligi
-          <input type="month" id="offerLeagueMonth">
-        </label>
+        <div id="leaguePeriodWrap" hidden>
+          <label class="f">Okres / edycja ligi (opcjonalnie, np. 2026-12 lub Styczeń–Luty)
+            <input type="text" id="offerLeaguePeriod" placeholder="np. 2026-12">
+          </label>
+          <label class="f">Data zakończenia edycji ligi
+            <input type="date" id="offerLeagueEndDate">
+          </label>
+        </div>
         <label class="f">Data ważności
           <input type="date" id="offerExpiry" required>
         </label>
@@ -230,32 +233,34 @@
   const d = new Date(); d.setDate(d.getDate() + 30);
   document.getElementById('offerExpiry').value = d.toISOString().slice(0, 10);
   const nowMonth = new Date().toISOString().slice(0, 7);
-  const monthInput = document.getElementById('offerLeagueMonth');
-  if (monthInput) monthInput.value = nowMonth;
+  const periodInput = document.getElementById('offerLeaguePeriod');
+  const endDateInput = document.getElementById('offerLeagueEndDate');
+  if (periodInput) periodInput.value = nowMonth;
+  // Domyślna data zakończenia edycji: ostatni dzień bieżącego miesiąca
+  const lastDayOfMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10);
+  if (endDateInput) endDateInput.value = lastDayOfMonth;
 
   const assignSel = document.getElementById('offerAssignment');
-  const monthWrap = document.getElementById('leagueMonthWrap');
-  function syncMonthVisibility() {
-    if (!assignSel || !monthWrap) return;
-    monthWrap.hidden = assignSel.value !== 'monthly_league';
+  const periodWrap = document.getElementById('leaguePeriodWrap');
+  function syncLeagueVisibility() {
+    if (!assignSel || !periodWrap) return;
+    periodWrap.hidden = assignSel.value === 'catalog';
   }
-  assignSel?.addEventListener('change', syncMonthVisibility);
-  syncMonthVisibility();
+  assignSel?.addEventListener('change', syncLeagueVisibility);
+  syncLeagueVisibility();
 
   const ASSIGN_PL = {
     catalog: 'Katalog korzyści',
-    monthly_league: 'Liga miesięczna',
-    league_gold: 'Liga złota',
-    league_silver: 'Liga srebrna',
-    league_bronze: 'Liga brązowa'
+    league_gold: 'Liga Złota',
+    league_silver: 'Liga Srebrna',
+    league_bronze: 'Liga Brązowa'
   };
   function formatAssignLabel(o) {
     const type = o.assignmentType || 'catalog';
     const base = ASSIGN_PL[type] || 'Katalog korzyści';
-    if (type === 'monthly_league' && o.leagueMonth) {
-      return `${base}: ${o.leagueMonth}`;
-    }
-    return base;
+    if (type === 'catalog') return base;
+    const extra = [o.leaguePeriod, o.leagueEndDate ? 'do ' + o.leagueEndDate : ''].filter(Boolean).join(' · ');
+    return extra ? `${base} (${extra})` : base;
   }
 
   if (isLive) {
@@ -402,9 +407,9 @@
       const qty = Math.max(1, Math.min(100, parseInt(document.getElementById('offerQty').value, 10) || 1));
 
       const assignmentType = document.getElementById('offerAssignment').value || 'catalog';
-      const leagueMonth = assignmentType === 'monthly_league'
-        ? (document.getElementById('offerLeagueMonth').value || nowMonth)
-        : null;
+      const isLeague = assignmentType !== 'catalog';
+      const leaguePeriod = isLeague ? (document.getElementById('offerLeaguePeriod').value.trim() || nowMonth) : null;
+      const leagueEndDate = isLeague ? (document.getElementById('offerLeagueEndDate').value || null) : null;
 
       db.offers.unshift({
         id: offerId,
@@ -412,7 +417,8 @@
         title: offerTitle,
         costWrony: parseInt(document.getElementById('offerCost').value, 10) || 1,
         assignmentType,
-        leagueMonth,
+        leaguePeriod,
+        leagueEndDate,
         expiresAt: document.getElementById('offerExpiry').value,
         createdAt: new Date().toISOString()
       });
@@ -432,8 +438,9 @@
       document.getElementById('offerCost').value = 15;
       document.getElementById('offerQty').value = 5;
       document.getElementById('offerExpiry').value = d.toISOString().slice(0, 10);
-      if (monthInput) monthInput.value = nowMonth;
-      syncMonthVisibility();
+      if (periodInput) periodInput.value = nowMonth;
+      if (endDateInput) endDateInput.value = lastDayOfMonth;
+      syncLeagueVisibility();
       render();
       showMsg(storageOk
         ? `Utworzono ofertę i wygenerowano ${qty} kodów.`

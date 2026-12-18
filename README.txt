@@ -1,4 +1,4 @@
-WROAKTYW — System Voucherów i Kodów QR (v5)
+WROAKTYW — System Voucherów i Kodów QR (v7)
 
 ZAWARTOŚĆ PACZKI
 - schema.sql            — gotowa migracja dla Supabase (tabele + funkcje RPC + RLS)
@@ -25,3 +25,14 @@ NOWOŚĆ W v4
 
 NOWOŚĆ W v5
 - Całkowicie usunięto kod PIN partnera z panelu admina (admin-vouchery.html), strony realizacji (kasa.html) oraz schematu bazy (schema.sql). Realizacja vouchera odbywa się jednym kliknięciem z potwierdzeniem.
+
+NOWOŚĆ W v6
+- Uproszczono wybór przeznaczenia vouchera w admin-vouchery.html zgodnie z dokumentacją WROAKTYW v1.8:
+  * Główny katalog korzyści (za WRONY z Salda)
+  * Nagroda — Liga Złota / Liga Srebrna / Liga Brązowa
+- Dla każdej wybranej ligi pojawiają się pola: Okres / edycja ligi (np. 2026-12 lub Styczeń–Luty) oraz Data zakończenia edycji ligi (pozwala ustawić finał miesięczny albo np. 2-miesięczny).
+- Zaktualizowano schema.sql o kolumny league_period i league_end_date w tabeli voucher_offers.
+
+NOWOŚĆ W v7
+- Ustawiono font-size: 16px dla wszystkich pól formularza (input, select, textarea) oraz wyszukiwarki w admin-vouchery.html, co blokuje automatyczne przybliżanie ekranu (auto-zoom) w Safari na iPhonie podczas wpisywania danych.
+- Dodano zabezpieczenie przed poziomym przewijaniem kontenera na wąskich ekranach telefonów.
