@@ -266,7 +266,10 @@
 (() => {
   const LS_KEY = 'wroaktyw_vouchers_demo_v1';
   const cfg = window.WROAKTYW_CONFIG || {};
-  const isLive = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
+  const sb = (window.supabase && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY)
+    ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)
+    : null;
+  const isLive = Boolean(sb);
 
   // Domyślna data ważności: +30 dni
   const d = new Date(); d.setDate(d.getDate() + 30);
@@ -342,26 +345,34 @@
     return extra ? `${base} (${extra})` : base;
   }
 
+  const pill = document.getElementById('modePill');
+  const clearBtn = document.getElementById('clearDemoBtn');
   if (isLive) {
-    const pill = document.getElementById('modePill');
     pill.textContent = 'Połączono z Supabase';
     pill.classList.add('live');
+    if (clearBtn) {
+      clearBtn.textContent = 'Odśwież';
+      clearBtn.classList.remove('danger');
+      clearBtn.classList.add('ghost');
+    }
   }
 
-  let memStore = { offers: [], vouchers: [] };
+  // Stan w pamięci (synchronizowany z Supabase lub localStorage)
+  let currentDb = { offers: [], vouchers: [] };
   let storageOk = true;
-  function loadStore() {
+
+  function loadLocal() {
     try {
       const raw = localStorage.getItem(LS_KEY);
       if (raw) return JSON.parse(raw);
-      return memStore;
+      return currentDb;
     } catch {
       storageOk = false;
-      return memStore;
+      return currentDb;
     }
   }
-  function saveStore(data) {
-    memStore = data;
+  function saveLocal(data) {
+    currentDb = data;
     try {
       localStorage.setItem(LS_KEY, JSON.stringify(data));
       storageOk = true;
@@ -369,6 +380,56 @@
       storageOk = false;
     }
   }
+
+  async function fetchLiveData() {
+    if (!sb) {
+      currentDb = loadLocal();
+      render();
+      return;
+    }
+    try {
+      const [partnersRes, offersRes, vouchersRes] = await Promise.all([
+        sb.from('partners').select('id, name'),
+        sb.from('voucher_offers').select('*').order('created_at', { ascending: false }),
+        sb.from('vouchers').select('*').order('created_at', { ascending: true })
+      ]);
+      if (partnersRes.error) throw partnersRes.error;
+      if (offersRes.error) throw offersRes.error;
+      if (vouchersRes.error) throw vouchersRes.error;
+
+      const partnerMap = {};
+      (partnersRes.data || []).forEach(p => { partnerMap[p.id] = p.name; });
+
+      const offers = (offersRes.data || []).map(o => ({
+        id: o.id,
+        partnerName: partnerMap[o.partner_id] || 'Partner',
+        title: o.title,
+        costWrony: o.cost_wrony,
+        assignmentType: o.assignment_type || 'catalog',
+        leaguePeriod: o.league_period || null,
+        leagueEndDate: o.league_end_date || null,
+        expiresAt: o.expires_at ? String(o.expires_at).slice(0, 10) : '',
+        createdAt: o.created_at
+      }));
+
+      const vouchers = (vouchersRes.data || []).map(v => ({
+        id: v.id,
+        offerId: v.offer_id,
+        token: v.token,
+        status: v.status || 'available',
+        usedAt: v.used_at || null,
+        createdAt: v.created_at
+      }));
+
+      currentDb = { offers, vouchers };
+      render();
+    } catch (err) {
+      showMsg('Błąd pobierania danych z Supabase: ' + (err && err.message ? err.message : err), true);
+      document.getElementById('offersList').innerHTML =
+        `<div class="empty">Nie udało się pobrać danych z Supabase: ${(err && err.message ? err.message : err)}</div>`;
+    }
+  }
+
   function showMsg(text, isErr = false) {
     const el = document.getElementById('formMsg');
     if (!el) return;
@@ -387,12 +448,12 @@
     return out;
   }
   function redeemUrl(token) {
-    // W trybie testowym używamy lokalnego kasa.html, żeby kliknięcie od razu działało
     if (!isLive) {
       const base = location.href.replace(/admin-vouchery\.html.*$/, 'kasa.html');
       return `${base}?token=${encodeURIComponent(token)}`;
     }
-    return `${(cfg.BASE_REDEEM_URL || 'https://kasa.wroaktyw.pl').replace(/\/$/, '')}/?token=${encodeURIComponent(token)}`;
+    const base = (cfg.REDEEM_BASE_URL || cfg.BASE_REDEEM_URL || 'https://wroaktyw.github.io/Wroaktyw_kasa/').replace(/\/$/, '');
+    return `${base}/?token=${encodeURIComponent(token)}`;
   }
 
   const STATUS_PL = {
@@ -403,7 +464,7 @@
   };
 
   function render() {
-    const db = loadStore();
+    const db = currentDb;
     const listEl = document.getElementById('offersList');
     document.getElementById('stOffers').textContent = db.offers.length;
     document.getElementById('stActive').textContent = db.vouchers.filter(v => v.status === 'available' || v.status === 'assigned').length;
@@ -433,14 +494,14 @@
       const safePartner = (o.partnerName || '').replace(/"/g, '&quot;');
       const safeTitle = (o.title || '').replace(/"/g, '&quot;');
       const rows = vs.map(v => {
-        const exp = new Date(o.expiresAt + 'T23:59:59') < new Date();
+        const exp = o.expiresAt ? (new Date(o.expiresAt + 'T23:59:59') < new Date()) : false;
         const st = v.status === 'used' ? 'used' : (exp ? 'expired' : v.status);
         const dt = v.usedAt ? new Date(v.usedAt).toLocaleString('pl-PL') : '—';
         return `
           <tr>
             <td class="token">${v.token}</td>
             <td><strong>${o.partnerName}</strong></td>
-            <td><span class="badge ${st}">${STATUS_PL[st]}</span></td>
+            <td><span class="badge ${st}">${STATUS_PL[st] || st}</span></td>
             <td>${dt}</td>
             <td style="text-align:right; white-space:nowrap">
               <button class="btn ghost sm" data-qr="${v.token}" data-title="${safeTitle}" data-partner="${safePartner}">QR</button>
@@ -460,7 +521,7 @@
                 <span class="cat-pill ${o.assignmentType || 'catalog'}">${formatAssignLabel(o)}</span>
                 <p class="offer-title">${o.title}</p>
               </div>
-              <div class="offer-meta">${o.costWrony} WRON · Ważne do: ${o.expiresAt}</div>
+              <div class="offer-meta">${o.costWrony} WRON · Ważne do: ${o.expiresAt || '—'}</div>
             </div>
             <div class="offer-head-actions">
               <button class="btn ghost sm" data-print="${o.id}">Druk A4</button>
@@ -476,8 +537,9 @@
     }).join('');
   }
 
-  document.getElementById('offerForm').addEventListener('submit', e => {
+  document.getElementById('offerForm').addEventListener('submit', async e => {
     e.preventDefault();
+    const submitBtn = e.target.querySelector('button[type="submit"]');
     try {
       const partnerName = document.getElementById('partnerName').value.trim();
       const offerTitle = document.getElementById('offerTitle').value.trim();
@@ -485,38 +547,62 @@
         showMsg('Uzupełnij nazwę partnera i tytuł vouchera.', true);
         return;
       }
-      const db = loadStore();
-      const offerId = 'off_' + Date.now();
       const qty = Math.max(1, Math.min(100, parseInt(document.getElementById('offerQty').value, 10) || 1));
+      const costWrony = parseInt(document.getElementById('offerCost').value, 10) || 1;
+      const expiresAtDate = document.getElementById('offerExpiry').value;
 
       const assignmentType = document.getElementById('offerAssignment').value || 'catalog';
       const isLeague = assignmentType !== 'catalog';
       const leaguePeriod = isLeague ? detectLeaguePeriod(startDateInput?.value, endDateInput?.value) : null;
       const leagueEndDate = isLeague ? (document.getElementById('offerLeagueEndDate').value || null) : null;
 
-      db.offers.unshift({
-        id: offerId,
-        partnerName,
-        title: offerTitle,
-        costWrony: parseInt(document.getElementById('offerCost').value, 10) || 1,
-        assignmentType,
-        leaguePeriod,
-        leagueEndDate,
-        expiresAt: document.getElementById('offerExpiry').value,
-        createdAt: new Date().toISOString()
-      });
-
-      for (let i = 0; i < qty; i++) {
-        db.vouchers.push({
-          id: 'v_' + Date.now() + '_' + i,
-          offerId,
-          token: genToken(16),
-          status: 'available',
-          usedAt: null,
+      if (sb) {
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Tworzę w Supabase…'; }
+        const { data, error } = await sb.rpc('create_offer_with_batch', {
+          p_partner_name: partnerName,
+          p_title: offerTitle,
+          p_cost_wrony: costWrony,
+          p_quantity: qty,
+          p_expires_at: expiresAtDate ? (expiresAtDate + 'T23:59:59Z') : null,
+          p_assignment_type: assignmentType,
+          p_league_period: leaguePeriod,
+          p_league_end_date: leagueEndDate
+        });
+        if (error) throw error;
+        await fetchLiveData();
+        showMsg(`Zapisano w Supabase i wygenerowano ${(data && data.created_vouchers) || qty} kodów QR.`);
+      } else {
+        const db = loadLocal();
+        const offerId = 'off_' + Date.now();
+        db.offers.unshift({
+          id: offerId,
+          partnerName,
+          title: offerTitle,
+          costWrony,
+          assignmentType,
+          leaguePeriod,
+          leagueEndDate,
+          expiresAt: expiresAtDate,
           createdAt: new Date().toISOString()
         });
+        for (let i = 0; i < qty; i++) {
+          db.vouchers.push({
+            id: 'v_' + Date.now() + '_' + i,
+            offerId,
+            token: genToken(16),
+            status: 'available',
+            usedAt: null,
+            createdAt: new Date().toISOString()
+          });
+        }
+        saveLocal(db);
+        render();
+        showMsg(storageOk
+          ? `Utworzono ofertę i wygenerowano ${qty} kodów.`
+          : `Wygenerowano ${qty} kodów (tryb pamięci lokalnej).`
+        , !storageOk);
       }
-      saveStore(db);
+
       e.target.reset();
       document.getElementById('offerCost').value = 15;
       document.getElementById('offerQty').value = 5;
@@ -525,25 +611,31 @@
       updatePeriodPreview();
       if (endDateInput) endDateInput.value = lastDayOfMonth;
       syncLeagueVisibility();
-      render();
-      showMsg(storageOk
-        ? `Utworzono ofertę i wygenerowano ${qty} kodów.`
-        : `Wygenerowano ${qty} kodów (pamięć przeglądarki zablokowana — otwórz plik przez Chrome/Safari po rozpakowaniu ZIP, aby dane zapisały się dla kasa.html).`
-      , !storageOk);
     } catch (err) {
       showMsg('Błąd: ' + (err && err.message ? err.message : err), true);
+    } finally {
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Utwórz ofertę i wygeneruj kody'; }
     }
   });
 
-  document.getElementById('offersList').addEventListener('click', e => {
+  document.getElementById('offersList').addEventListener('click', async e => {
     const delVid = e.target.getAttribute('data-del-v');
     if (delVid) {
       const tok = e.target.getAttribute('data-tok') || '';
-      if (confirm(`Usunąć pojedynczy kod ${tok}?`)) {
-        const db = loadStore();
-        db.vouchers = db.vouchers.filter(v => v.id !== delVid);
-        saveStore(db);
-        render();
+      if (!confirm(`Usunąć pojedynczy kod ${tok}?`)) return;
+      try {
+        if (sb) {
+          const { error } = await sb.rpc('delete_voucher', { p_voucher_id: delVid });
+          if (error) throw error;
+          await fetchLiveData();
+        } else {
+          const db = loadLocal();
+          db.vouchers = db.vouchers.filter(v => v.id !== delVid);
+          saveLocal(db);
+          render();
+        }
+      } catch (err) {
+        alert('Błąd usuwania kodu: ' + (err && err.message ? err.message : err));
       }
       return;
     }
@@ -551,19 +643,28 @@
     const delId = e.target.getAttribute('data-del');
     if (delId) {
       const title = e.target.getAttribute('data-title') || 'tę ofertę';
-      if (confirm(`Usunąć ofertę „${title}” wraz ze wszystkimi jej kodami QR?`)) {
-        const db = loadStore();
-        db.offers = db.offers.filter(o => o.id !== delId);
-        db.vouchers = db.vouchers.filter(v => v.offerId !== delId);
-        saveStore(db);
-        render();
+      if (!confirm(`Usunąć ofertę „${title}” wraz ze wszystkimi jej kodami QR?`)) return;
+      try {
+        if (sb) {
+          const { error } = await sb.rpc('delete_offer', { p_offer_id: delId });
+          if (error) throw error;
+          await fetchLiveData();
+        } else {
+          const db = loadLocal();
+          db.offers = db.offers.filter(o => o.id !== delId);
+          db.vouchers = db.vouchers.filter(v => v.offerId !== delId);
+          saveLocal(db);
+          render();
+        }
+      } catch (err) {
+        alert('Błąd usuwania oferty: ' + (err && err.message ? err.message : err));
       }
       return;
     }
 
     const printId = e.target.getAttribute('data-print');
     if (printId) {
-      const db = loadStore();
+      const db = currentDb;
       const offer = db.offers.find(o => o.id === printId);
       const vs = db.vouchers.filter(v => v.offerId === printId && v.status !== 'used');
       if (!offer || !vs.length) {
@@ -638,15 +739,21 @@
   });
 
   document.getElementById('clearDemoBtn').addEventListener('click', () => {
+    if (isLive) {
+      fetchLiveData();
+      showMsg('Odświeżono dane z Supabase.');
+      return;
+    }
     if (confirm('Usunąć wszystkie testowe oferty i kody QR z tej przeglądarki?')) {
       localStorage.removeItem(LS_KEY);
+      currentDb = { offers: [], vouchers: [] };
       render();
     }
   });
 
   document.getElementById('partnerFilter')?.addEventListener('input', render);
-  window.addEventListener('storage', render);
-  render();
+  window.addEventListener('storage', () => { if (!isLive) { currentDb = loadLocal(); render(); } });
+  fetchLiveData();
 })();
 </script>
 <div id="printArea"></div>

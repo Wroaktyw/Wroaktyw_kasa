@@ -1,4 +1,4 @@
-WROAKTYW — System Voucherów i Kodów QR (v14)
+WROAKTYW — System Voucherów i Kodów QR (v15)
 
 ZAWARTOŚĆ PACZKI
 - schema.sql            — gotowa migracja dla Supabase (tabele + funkcje RPC + RLS)
@@ -68,3 +68,11 @@ NOWOŚĆ W v13
 NOWOŚĆ W v14
 - kasa.html oraz index.html zostały w pełni podłączone pod prawdziwe funkcje RPC w Supabase (get_voucher_by_token oraz redeem_voucher).
 - Skanowanie kodu QR działa teraz na żywo na dowolnym telefonie partnera i od razu zmienia status w bazie danych.
+
+NOWOŚĆ W v15
+- admin-vouchery.html został w pełni przełączony na Supabase:
+  * Odczyt z tabel partners, voucher_offers i vouchers
+  * Tworzenie ofert z pulą kodów przez RPC create_offer_with_batch
+  * Usuwanie oferty przez RPC delete_offer oraz pojedynczego kodu przez RPC delete_voucher
+- Przycisk „Wyczyść demo” w trybie Supabase zmienia się na „Odśwież”.
+- Naprawiono linkowanie QR (korzysta teraz z cfg.REDEEM_BASE_URL).
