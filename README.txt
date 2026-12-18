@@ -1,4 +1,4 @@
-WROAKTYW — System Voucherów i Kodów QR (v16)
+WROAKTYW — System Voucherów i Kodów QR (v18)
 
 ZAWARTOŚĆ PACZKI
 - schema.sql            — gotowa migracja dla Supabase (tabele + funkcje RPC + RLS)
@@ -80,3 +80,11 @@ NOWOŚĆ W v15
 NOWOŚĆ W v16
 - Dodano wbudowaną ikonę strony (favicon SVG + apple-touch-icon + theme-color) do admin-vouchery.html, kasa.html oraz index.html.
 - Zakładki w przeglądarce oraz skróty na ekranie głównym telefonu mają teraz ikonę WROAKTYW zamiast domyślnego globusa.
+
+NOWOŚĆ W v17
+- Dodano osobny plik favicon.svg w repozytorium (lepsza kompatybilność z paskiem ulubionych w przeglądarkach niż data URI).
+- Usunięto przestarzały napis o „trybie testowym” i pamięci przeglądarki pod przyciskiem w admin-vouchery.html.
+
+NOWOŚĆ W v18
+- Zastąpiono uproszczoną literę „W” oryginalnym sygnetem WROAKTYW (01_WROAKTYW_Logo_znak.svg) osadzonym na białym, zaokrąglonym tle jako favicon.svg.
+- Zaktualizowano linki do ikony w admin-vouchery.html, kasa.html oraz index.html (?v=18, aby wymusić odświeżenie cache przeglądarki).
