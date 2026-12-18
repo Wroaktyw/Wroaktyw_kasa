@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WROAKTYW Kasa · Realizacja vouchera</title>
+<script src="config.js"></script>
+<style>
+  :root{
+    --ink:#170668; --paper:#F5F5F7; --surface:#FFFFFF; --surface-2:#F2F2F7;
+    --line:rgba(23,6,104,.09); --muted:#6E6894;
+    --blue:#0071E3; --green:#28A745; --red:#D93025; --gold:#F5A623;
+    --shadow:0 16px 42px rgba(23,6,104,.10), 0 2px 8px rgba(23,6,104,.04);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{
+    margin:0; min-height:100%; background:var(--paper); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  body{display:flex; align-items:center; justify-content:center; padding:20px 16px}
+  .card{
+    width:100%; max-width:420px; background:var(--surface);
+    border:1px solid var(--line); border-radius:28px; padding:28px 22px;
+    box-shadow:var(--shadow); text-align:center;
+  }
+  .eyebrow{
+    font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:14px;
+  }
+  .icon{
+    width:64px; height:64px; border-radius:50%; margin:0 auto 14px;
+    display:flex; align-items:center; justify-content:center; font-size:30px; font-weight:700;
+  }
+  .icon.active{background:#EBF4FF; color:var(--blue)}
+  .icon.used{background:#E8F7EC; color:var(--green)}
+  .icon.err{background:#FDECEC; color:var(--red)}
+  h1{margin:0 0 6px; font-size:22px; letter-spacing:-.02em; line-height:1.25}
+  .sub{margin:0 0 18px; color:var(--muted); font-size:14px; line-height:1.45}
+  .info-box{
+    background:var(--surface-2); border-radius:18px; padding:14px 16px;
+    text-align:left; margin-bottom:18px; font-size:14px;
+  }
+  .info-row{display:flex; justify-content:space-between; gap:10px; padding:4px 0}
+  .info-row span{color:var(--muted)}
+  .info-row strong{color:var(--ink); text-align:right}
+  .btn{
+    width:100%; min-height:54px; border:0; border-radius:16px; font:inherit;
+    font-size:16px; font-weight:700; cursor:pointer; color:#fff;
+    background:linear-gradient(180deg, #32B854 0%, var(--green) 100%);
+    box-shadow:0 6px 18px rgba(40,167,69,.28);
+  }
+  .btn:active{transform:scale(.97)}
+  .btn.ghost{
+    background:var(--surface-2); color:var(--ink); box-shadow:none; margin-top:8px;
+  }
+  .msg{color:var(--red); font-size:13px; font-weight:600; margin:8px 0 0; min-height:1.2em}
+  .foot{margin-top:18px; font-size:11px; color:var(--muted)}
+</style>
+</head>
+<body>
+  <main class="card" id="view">
+    <div class="eyebrow">WROAKTYW · Kasa partnera</div>
+    <p class="sub">Sprawdzanie kodu vouchera…</p>
+  </main>
+
+<script>
+(() => {
+  const LS_KEY = 'wroaktyw_vouchers_demo_v1';
+  const params = new URLSearchParams(location.search);
+  const token = (params.get('token') || '').trim().toUpperCase();
+  const view = document.getElementById('view');
+
+  function loadStore() {
+    try { return JSON.parse(localStorage.getItem(LS_KEY)) || { offers: [], vouchers: [] }; }
+    catch { return { offers: [], vouchers: [] }; }
+  }
+  function saveStore(data) {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch {}
+  }
+
+  function renderInvalid(text) {
+    view.innerHTML = `
+      <div class="eyebrow">WROAKTYW · Kasa partnera</div>
+      <div class="icon err">✕</div>
+      <h1>Nieprawidłowy kod</h1>
+      <p class="sub">${text || 'Nie znaleziono vouchera dla tego kodu QR.'}</p>
+      <div class="foot">W trybie testowym uruchom stronę z linku w <b>admin-vouchery.html</b>.</div>
+    `;
+  }
+
+  function renderUsed(offer, partner, usedAt) {
+    const dt = usedAt ? new Date(usedAt).toLocaleString('pl-PL') : 'przed chwilą';
+    view.innerHTML = `
+      <div class="eyebrow">WROAKTYW · Kasa partnera</div>
+      <div class="icon used">✓</div>
+      <h1>Voucher zrealizowany</h1>
+      <p class="sub">Ten kupon został już wykorzystany i nie może zostać użyty ponownie.</p>
+      <div class="info-box">
+        <div class="info-row"><span>Oferta</span><strong>${offer}</strong></div>
+        <div class="info-row"><span>Partner</span><strong>${partner}</strong></div>
+        <div class="info-row"><span>Data realizacji</span><strong>${dt}</strong></div>
+      </div>
+      <div class="foot">Kod: ${token}</div>
+    `;
+  }
+
+  function renderExpired(offer, partner, exp) {
+    view.innerHTML = `
+      <div class="eyebrow">WROAKTYW · Kasa partnera</div>
+      <div class="icon err">!</div>
+      <h1>Voucher wygasł</h1>
+      <p class="sub">Termin ważności tego kuponu upłynął.</p>
+      <div class="info-box">
+        <div class="info-row"><span>Oferta</span><strong>${offer}</strong></div>
+        <div class="info-row"><span>Partner</span><strong>${partner}</strong></div>
+        <div class="info-row"><span>Ważny do</span><strong>${exp}</strong></div>
+      </div>
+    `;
+  }
+
+  function renderActive(v, o, confirmStep = false, errMsg = '') {
+    if (confirmStep) {
+      view.innerHTML = `
+        <div class="eyebrow">WROAKTYW · Potwierdzenie</div>
+        <div class="icon active">?</div>
+        <h1>Na pewno zrealizować?</h1>
+        <p class="sub">Po potwierdzeniu voucher zostanie trwale oznaczony jako wykorzystany.</p>
+        <div class="info-box">
+          <div class="info-row"><span>Oferta</span><strong>${o.title}</strong></div>
+          <div class="info-row"><span>Partner</span><strong>${o.partnerName}</strong></div>
+        </div>
+        <button class="btn" id="confirmBtn">Tak, zrealizuj voucher</button>
+        <button class="btn ghost" id="cancelBtn">Anuluj</button>
+      `;
+      document.getElementById('confirmBtn').onclick = () => {
+        const db = loadStore();
+        const target = db.vouchers.find(x => x.token === token);
+        if (!target || target.status === 'used') return renderUsed(o.title, o.partnerName, target?.usedAt);
+        target.status = 'used';
+        target.usedAt = new Date().toISOString();
+        saveStore(db);
+        renderUsed(o.title, o.partnerName, target.usedAt);
+      };
+      document.getElementById('cancelBtn').onclick = () => renderActive(v, o, false);
+      return;
+    }
+
+    view.innerHTML = `
+      <div class="eyebrow">WROAKTYW · Kasa partnera</div>
+      <div class="icon active">QR</div>
+      <h1>${o.title}</h1>
+      <p class="sub">Voucher aktywny — gotowy do realizacji przy kasie.</p>
+      <div class="info-box">
+        <div class="info-row"><span>Partner</span><strong>${o.partnerName}</strong></div>
+        <div class="info-row"><span>Ważny do</span><strong>${o.expiresAt}</strong></div>
+        <div class="info-row"><span>Kod</span><strong>${v.token}</strong></div>
+      </div>
+      <button class="btn" id="redeemBtn">Zrealizuj voucher</button>
+      <div class="msg" id="errMsg">${errMsg}</div>
+      <div class="foot">Tryb testowy (bez Supabase)</div>
+    `;
+
+    document.getElementById('redeemBtn').onclick = () => {
+      renderActive(v, o, true);
+    };
+  }
+
+  if (!token) {
+    renderInvalid('Brak parametru ?token= w adresie URL.');
+    return;
+  }
+
+  const db = loadStore();
+  const v = db.vouchers.find(x => x.token === token);
+  if (!v) return renderInvalid();
+  const o = db.offers.find(x => x.id === v.offerId);
+  if (!o) return renderInvalid();
+
+  if (v.status === 'used') return renderUsed(o.title, o.partnerName, v.usedAt);
+  if (new Date(o.expiresAt + 'T23:59:59') < new Date()) return renderExpired(o.title, o.partnerName, o.expiresAt);
+  renderActive(v, o, false);
+})();
+</script>
+</body>
+</html>

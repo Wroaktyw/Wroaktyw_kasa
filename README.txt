@@ -1,4 +1,4 @@
-WROAKTYW — System Voucherów i Kodów QR (v9)
+WROAKTYW — System Voucherów i Kodów QR (v10)
 
 ZAWARTOŚĆ PACZKI
 - schema.sql            — gotowa migracja dla Supabase (tabele + funkcje RPC + RLS)
@@ -45,3 +45,9 @@ NOWOŚĆ W v9
 - Ujednolicono czcionki, rozmiary (13px etykiety, 15px pola) oraz wygląd select/input/date w panelu admina (usunięto systemowe różnice iOS Safari przez spójne appearance: none).
 - Zastąpiono pole tekstowe okresu ligi dwoma kalendarzami: Początek edycji ligi i Koniec edycji ligi.
 - System automatycznie rozpoznaje i opisuje zakres: np. 1.–31. jako „Cały miesiąc: Grudzień 2026”, a 1. grudnia – 31. stycznia jako „2 mies.: Grudzień 2026–Styczeń 2027”.
+
+NOWOŚĆ W v10
+- Dodano plik index.html (kopia kasa.html), dzięki czemu główny adres https://wroaktyw.github.io/Wroaktyw_kasa/ (oraz przyszła domena kasa.wroaktyw.pl/?token=...) nie zwraca już błędu 404.
+- Dodano usuwanie pojedynczej oferty z jej kodami QR (przycisk „Usuń”).
+- Dodano przycisk „Druk A4” generujący gotowy arkusz z kodami QR do wydruku (3 kolumny na stronie A4, tylko aktywne/niewykorzystane kody).
+- Zaktualizowano schema.sql o funkcje RPC: create_offer_with_batch oraz delete_offer (nadal bez PIN-u).
