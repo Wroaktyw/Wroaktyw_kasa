@@ -444,6 +444,7 @@
             <td style="text-align:right; white-space:nowrap">
               <button class="btn ghost sm" data-qr="${v.token}" data-title="${safeTitle}" data-partner="${safePartner}">QR</button>
               <a class="btn sm" href="${redeemUrl(v.token)}" target="_blank" style="text-decoration:none">Kasa</a>
+              <button class="btn danger sm" data-del-v="${v.id}" data-tok="${v.token}" title="Usuń ten kod">Usuń</button>
             </td>
           </tr>
         `;
@@ -461,7 +462,6 @@
               <div class="offer-meta">${o.costWrony} WRON · Ważne do: ${o.expiresAt}</div>
             </div>
             <div class="offer-head-actions">
-              <button class="btn ghost sm" data-add="${o.id}">+5 kodów</button>
               <button class="btn ghost sm" data-print="${o.id}">Druk A4</button>
               <button class="btn danger sm" data-del="${o.id}" data-title="${safeTitle}">Usuń</button>
             </div>
@@ -535,21 +535,15 @@
   });
 
   document.getElementById('offersList').addEventListener('click', e => {
-    const addId = e.target.getAttribute('data-add');
-    if (addId) {
-      const db = loadStore();
-      for (let i = 0; i < 5; i++) {
-        db.vouchers.push({
-          id: 'v_' + Date.now() + '_' + i,
-          offerId: addId,
-          token: genToken(16),
-          status: 'available',
-          usedAt: null,
-          createdAt: new Date().toISOString()
-        });
+    const delVid = e.target.getAttribute('data-del-v');
+    if (delVid) {
+      const tok = e.target.getAttribute('data-tok') || '';
+      if (confirm(`Usunąć pojedynczy kod ${tok}?`)) {
+        const db = loadStore();
+        db.vouchers = db.vouchers.filter(v => v.id !== delVid);
+        saveStore(db);
+        render();
       }
-      saveStore(db);
-      render();
       return;
     }
 

@@ -1,4 +1,4 @@
-WROAKTYW — System Voucherów i Kodów QR (v10)
+WROAKTYW — System Voucherów i Kodów QR (v12)
 
 ZAWARTOŚĆ PACZKI
 - schema.sql            — gotowa migracja dla Supabase (tabele + funkcje RPC + RLS)
@@ -51,3 +51,10 @@ NOWOŚĆ W v10
 - Dodano usuwanie pojedynczej oferty z jej kodami QR (przycisk „Usuń”).
 - Dodano przycisk „Druk A4” generujący gotowy arkusz z kodami QR do wydruku (3 kolumny na stronie A4, tylko aktywne/niewykorzystane kody).
 - Zaktualizowano schema.sql o funkcje RPC: create_offer_with_batch oraz delete_offer (nadal bez PIN-u).
+
+NOWOŚĆ W v11
+- Usunięto przycisk „+5 kodów” oraz powiązaną z nim obsługę z panelu administratora (admin-vouchery.html).
+
+NOWOŚĆ W v12
+- Dodano przycisk „Usuń” przy każdym pojedynczym kodzie QR (tokenie) w tabeli oferty — można teraz usunąć pojedynczy kod bez usuwania całej oferty.
+- Zaktualizowano schema.sql o funkcję RPC delete_voucher.
