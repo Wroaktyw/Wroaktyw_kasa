@@ -1,4 +1,4 @@
-WROAKTYW — System Voucherów i Kodów QR (v7)
+WROAKTYW — System Voucherów i Kodów QR (v8)
 
 ZAWARTOŚĆ PACZKI
 - schema.sql            — gotowa migracja dla Supabase (tabele + funkcje RPC + RLS)
@@ -36,3 +36,7 @@ NOWOŚĆ W v6
 NOWOŚĆ W v7
 - Ustawiono font-size: 16px dla wszystkich pól formularza (input, select, textarea) oraz wyszukiwarki w admin-vouchery.html, co blokuje automatyczne przybliżanie ekranu (auto-zoom) w Safari na iPhonie podczas wpisywania danych.
 - Dodano zabezpieczenie przed poziomym przewijaniem kontenera na wąskich ekranach telefonów.
+
+NOWOŚĆ W v8
+- Przywrócono oryginalne rozmiary czcionek i marginesów z v6 (usunięto font-size: 16px oraz zmieniony padding kontenera).
+- Dodano maximum-scale=1, user-scalable=no w tagu viewport w admin-vouchery.html, aby Safari na iPhonie nie powiększało strony przy wpisywaniu.
