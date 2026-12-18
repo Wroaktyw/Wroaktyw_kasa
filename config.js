@@ -1,10 +1,7 @@
-// Konfiguracja WROAKTYW — Vouchery i Kody QR
-// Dopóki SUPABASE_URL i SUPABASE_ANON_KEY są puste, obie strony
-// (admin-vouchery.html i kasa.html) działają w TRYBIE TESTOWYM (localStorage).
-// Dzięki temu możesz przetestować cały proces od razu, bez bazy danych.
-
+// Konfiguracja połączenia z Supabase (WROAKTYW)
 window.WROAKTYW_CONFIG = {
-  SUPABASE_URL: '',        // np. 'https://xxxx.supabase.co'
-  SUPABASE_ANON_KEY: '',   // publiczny klucz anon z ustawień projektu Supabase
-  BASE_REDEEM_URL: 'https://kasa.wroaktyw.pl'
+  SUPABASE_URL: "https://bgyfwbqkunpemkpplcjc.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_A4eLywmG-7UNu9EUm9G5dg_UapDkyLp",
+  // Bazowy adres strony realizacji (do generowania kodów QR)
+  REDEEM_BASE_URL: "https://wroaktyw.github.io/Wroaktyw_kasa/"
 };

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WROAKTYW Kasa · Realizacja vouchera</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <style>
   :root{
@@ -66,6 +67,11 @@
 
 <script>
 (() => {
+  const cfg = window.WROAKTYW_CONFIG || {};
+  const sb = (window.supabase && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY)
+    ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)
+    : null;
+
   const LS_KEY = 'wroaktyw_vouchers_demo_v1';
   const params = new URLSearchParams(location.search);
   const token = (params.get('token') || '').trim().toUpperCase();
@@ -79,13 +85,21 @@
     try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch {}
   }
 
+  function renderLoading() {
+    view.innerHTML = `
+      <div class="eyebrow">WROAKTYW · Kasa partnera</div>
+      <h1>Sprawdzanie kodu…</h1>
+      <p class="sub">Łączę się z bazą danych, proszę chwilkę poczekać.</p>
+    `;
+  }
+
   function renderInvalid(text) {
     view.innerHTML = `
       <div class="eyebrow">WROAKTYW · Kasa partnera</div>
       <div class="icon err">✕</div>
       <h1>Nieprawidłowy kod</h1>
       <p class="sub">${text || 'Nie znaleziono vouchera dla tego kodu QR.'}</p>
-      <div class="foot">W trybie testowym uruchom stronę z linku w <b>admin-vouchery.html</b>.</div>
+      <div class="foot">Zeskanuj poprawny kod QR z aplikacji lub z wydruku.</div>
     `;
   }
 
@@ -101,85 +115,133 @@
         <div class="info-row"><span>Partner</span><strong>${partner}</strong></div>
         <div class="info-row"><span>Data realizacji</span><strong>${dt}</strong></div>
       </div>
-      <div class="foot">Kod: ${token}</div>
+      <div class="foot">Możesz zamknąć tę kartę.</div>
     `;
   }
 
-  function renderExpired(offer, partner, exp) {
+  function renderExpired(offer, partner, expiresAt) {
+    const expStr = expiresAt ? new Date(expiresAt).toLocaleDateString('pl-PL') : '—';
     view.innerHTML = `
       <div class="eyebrow">WROAKTYW · Kasa partnera</div>
       <div class="icon err">!</div>
       <h1>Voucher wygasł</h1>
-      <p class="sub">Termin ważności tego kuponu upłynął.</p>
+      <p class="sub">Termin ważności tego kuponu już minął.</p>
       <div class="info-box">
         <div class="info-row"><span>Oferta</span><strong>${offer}</strong></div>
         <div class="info-row"><span>Partner</span><strong>${partner}</strong></div>
-        <div class="info-row"><span>Ważny do</span><strong>${exp}</strong></div>
+        <div class="info-row"><span>Ważny do</span><strong>${expStr}</strong></div>
       </div>
     `;
   }
 
-  function renderActive(v, o, confirmStep = false, errMsg = '') {
-    if (confirmStep) {
-      view.innerHTML = `
-        <div class="eyebrow">WROAKTYW · Potwierdzenie</div>
-        <div class="icon active">?</div>
-        <h1>Na pewno zrealizować?</h1>
-        <p class="sub">Po potwierdzeniu voucher zostanie trwale oznaczony jako wykorzystany.</p>
-        <div class="info-box">
-          <div class="info-row"><span>Oferta</span><strong>${o.title}</strong></div>
-          <div class="info-row"><span>Partner</span><strong>${o.partnerName}</strong></div>
-        </div>
-        <button class="btn" id="confirmBtn">Tak, zrealizuj voucher</button>
-        <button class="btn ghost" id="cancelBtn">Anuluj</button>
-      `;
-      document.getElementById('confirmBtn').onclick = () => {
-        const db = loadStore();
-        const target = db.vouchers.find(x => x.token === token);
-        if (!target || target.status === 'used') return renderUsed(o.title, o.partnerName, target?.usedAt);
-        target.status = 'used';
-        target.usedAt = new Date().toISOString();
-        saveStore(db);
-        renderUsed(o.title, o.partnerName, target.usedAt);
+  function renderActive(v, confirmStep = false) {
+    const expStr = v.expiresAt ? new Date(v.expiresAt).toLocaleDateString('pl-PL') : '—';
+    view.innerHTML = `
+      <div class="eyebrow">WROAKTYW · Kasa partnera</div>
+      <div class="icon ok">★</div>
+      <h1>${confirmStep ? 'Potwierdź realizację' : 'Ważny voucher'}</h1>
+      <p class="sub">${confirmStep ? 'Czy na pewno chcesz oznaczyć ten voucher jako zrealizowany? Tej operacji nie można cofnąć.' : 'Pokaż ten ekran kasjerowi i kliknij poniżej, aby zrealizować.'}</p>
+      <div class="info-box">
+        <div class="info-row"><span>Oferta</span><strong>${v.offerTitle}</strong></div>
+        <div class="info-row"><span>Partner</span><strong>${v.partnerName}</strong></div>
+        <div class="info-row"><span>Ważny do</span><strong>${expStr}</strong></div>
+        <div class="info-row"><span>Kod</span><strong class="mono">${token}</strong></div>
+      </div>
+      <div class="err-msg" id="errMsg"></div>
+      <div class="actions">
+        ${confirmStep
+          ? `<button class="btn primary" id="confirmBtn">Tak, zrealizuj teraz</button>
+             <button class="btn ghost" id="cancelBtn">Anuluj</button>`
+          : `<button class="btn primary" id="redeemBtn">Zrealizuj voucher</button>`
+        }
+      </div>
+    `;
+
+    if (!confirmStep) {
+      document.getElementById('redeemBtn').onclick = () => renderActive(v, true);
+    } else {
+      document.getElementById('cancelBtn').onclick = () => renderActive(v, false);
+      document.getElementById('confirmBtn').onclick = async () => {
+        const btn = document.getElementById('confirmBtn');
+        btn.disabled = true;
+        btn.textContent = 'Realizuję…';
+        try {
+          if (sb) {
+            const { data, error } = await sb.rpc('redeem_voucher', { p_token: token });
+            if (error) throw error;
+            if (data && data.ok) {
+              renderUsed(v.offerTitle, v.partnerName, data.used_at || new Date().toISOString());
+            } else if (data && data.state === 'used') {
+              renderUsed(v.offerTitle, v.partnerName, data.used_at);
+            } else {
+              document.getElementById('errMsg').textContent = (data && data.message) || 'Nie udało się zrealizować vouchera.';
+              btn.disabled = false;
+              btn.textContent = 'Tak, zrealizuj teraz';
+            }
+          } else {
+            const db = loadStore();
+            const row = db.vouchers.find(x => x.token === token);
+            if (row) {
+              row.status = 'used';
+              row.usedAt = new Date().toISOString();
+              saveStore(db);
+              renderUsed(v.offerTitle, v.partnerName, row.usedAt);
+            }
+          }
+        } catch (err) {
+          document.getElementById('errMsg').textContent = 'Błąd połączenia z bazą: ' + (err.message || err);
+          btn.disabled = false;
+          btn.textContent = 'Tak, zrealizuj teraz';
+        }
       };
-      document.getElementById('cancelBtn').onclick = () => renderActive(v, o, false);
+    }
+  }
+
+  async function init() {
+    if (!token) {
+      renderInvalid('Brak parametru ?token= w adresie URL.');
       return;
     }
 
-    view.innerHTML = `
-      <div class="eyebrow">WROAKTYW · Kasa partnera</div>
-      <div class="icon active">QR</div>
-      <h1>${o.title}</h1>
-      <p class="sub">Voucher aktywny — gotowy do realizacji przy kasie.</p>
-      <div class="info-box">
-        <div class="info-row"><span>Partner</span><strong>${o.partnerName}</strong></div>
-        <div class="info-row"><span>Ważny do</span><strong>${o.expiresAt}</strong></div>
-        <div class="info-row"><span>Kod</span><strong>${v.token}</strong></div>
-      </div>
-      <button class="btn" id="redeemBtn">Zrealizuj voucher</button>
-      <div class="msg" id="errMsg">${errMsg}</div>
-      <div class="foot">Tryb testowy (bez Supabase)</div>
-    `;
+    if (sb) {
+      renderLoading();
+      try {
+        const { data, error } = await sb.rpc('get_voucher_by_token', { p_token: token });
+        if (error) throw error;
+        if (!data || !data.found) {
+          renderInvalid('Ten kod QR nie istnieje w bazie WROAKTYW.');
+          return;
+        }
+        const info = {
+          offerTitle: data.offer_title || 'Voucher WROAKTYW',
+          partnerName: data.partner_name || 'Partner',
+          expiresAt: data.expires_at
+        };
+        if (data.status === 'used') {
+          renderUsed(info.offerTitle, info.partnerName, data.used_at);
+        } else if (data.status === 'expired' || (info.expiresAt && new Date(info.expiresAt) < new Date())) {
+          renderExpired(info.offerTitle, info.partnerName, info.expiresAt);
+        } else {
+          renderActive(info, false);
+        }
+      } catch (err) {
+        renderInvalid('Błąd połączenia z bazą Supabase: ' + (err.message || err));
+      }
+      return;
+    }
 
-    document.getElementById('redeemBtn').onclick = () => {
-      renderActive(v, o, true);
-    };
+    // Fallback lokalny (gdy brak config.js)
+    const db = loadStore();
+    const row = db.vouchers.find(x => x.token === token);
+    if (!row) { renderInvalid(); return; }
+    const offer = db.offers.find(o => o.id === row.offerId) || { title: 'Voucher', partnerName: 'Partner', expiresAt: '' };
+    const info = { offerTitle: offer.title, partnerName: offer.partnerName, expiresAt: offer.expiresAt };
+    if (row.status === 'used') renderUsed(info.offerTitle, info.partnerName, row.usedAt);
+    else if (offer.expiresAt && new Date(offer.expiresAt + 'T23:59:59') < new Date()) renderExpired(info.offerTitle, info.partnerName, info.expiresAt);
+    else renderActive(info, false);
   }
 
-  if (!token) {
-    renderInvalid('Brak parametru ?token= w adresie URL.');
-    return;
-  }
-
-  const db = loadStore();
-  const v = db.vouchers.find(x => x.token === token);
-  if (!v) return renderInvalid();
-  const o = db.offers.find(x => x.id === v.offerId);
-  if (!o) return renderInvalid();
-
-  if (v.status === 'used') return renderUsed(o.title, o.partnerName, v.usedAt);
-  if (new Date(o.expiresAt + 'T23:59:59') < new Date()) return renderExpired(o.title, o.partnerName, o.expiresAt);
-  renderActive(v, o, false);
+  init();
 })();
 </script>
 </body>

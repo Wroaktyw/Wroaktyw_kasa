@@ -1,4 +1,4 @@
-WROAKTYW — System Voucherów i Kodów QR (v12)
+WROAKTYW — System Voucherów i Kodów QR (v14)
 
 ZAWARTOŚĆ PACZKI
 - schema.sql            — gotowa migracja dla Supabase (tabele + funkcje RPC + RLS)
@@ -58,3 +58,13 @@ NOWOŚĆ W v11
 NOWOŚĆ W v12
 - Dodano przycisk „Usuń” przy każdym pojedynczym kodzie QR (tokenie) w tabeli oferty — można teraz usunąć pojedynczy kod bez usuwania całej oferty.
 - Zaktualizowano schema.sql o funkcję RPC delete_voucher.
+
+NOWOŚĆ W v13
+- Wpisano produkcyjne dane Supabase do config.js:
+  * SUPABASE_URL: https://bgyfwbqkunpemkpplcjc.supabase.co
+  * SUPABASE_ANON_KEY: (Publishable key)
+- Dodano bibliotekę @supabase/supabase-js@2 do admin-vouchery.html, kasa.html oraz index.html.
+
+NOWOŚĆ W v14
+- kasa.html oraz index.html zostały w pełni podłączone pod prawdziwe funkcje RPC w Supabase (get_voucher_by_token oraz redeem_voucher).
+- Skanowanie kodu QR działa teraz na żywo na dowolnym telefonie partnera i od razu zmienia status w bazie danych.
