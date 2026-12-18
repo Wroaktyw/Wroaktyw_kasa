@@ -39,11 +39,27 @@
     padding:20px; box-shadow:var(--shadow);
   }
   .card h2{margin:0 0 14px; font-size:17px; letter-spacing:-.015em}
-  label.f{display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:12px}
+  label.f{
+    display:block; font-family:inherit; font-size:13px; font-weight:600;
+    color:var(--muted); margin-bottom:12px; line-height:1.35;
+  }
   input,select,textarea{
     width:100%; margin-top:5px; padding:10px 12px; border-radius:12px;
     border:1px solid var(--line-strong); background:var(--surface-2); color:var(--ink);
-    font:inherit; font-weight:500; transition:background .15s var(--ease), border-color .15s var(--ease);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px; line-height:1.4; font-weight:500;
+    -webkit-appearance:none; appearance:none;
+    transition:background .15s var(--ease), border-color .15s var(--ease);
+  }
+  input[type="date"]{min-height:42px; display:block}
+  select{
+    min-height:42px; padding-right:34px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%234B4476' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 12px center;
+  }
+  .period-hint{
+    margin:-6px 0 12px; font-size:12px; font-weight:600; color:var(--blue);
+    min-height:1.2em;
   }
   input:focus,select:focus,textarea:focus{outline:none; background:#fff; border-color:var(--blue)}
   .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
@@ -171,12 +187,15 @@
           </select>
         </label>
         <div id="leaguePeriodWrap" hidden>
-          <label class="f">Okres / edycja ligi (opcjonalnie, np. 2026-12 lub Styczeń–Luty)
-            <input type="text" id="offerLeaguePeriod" placeholder="np. 2026-12">
-          </label>
-          <label class="f">Data zakończenia edycji ligi
-            <input type="date" id="offerLeagueEndDate">
-          </label>
+          <div class="row2">
+            <label class="f">Początek edycji ligi
+              <input type="date" id="offerLeagueStartDate">
+            </label>
+            <label class="f">Koniec edycji ligi
+              <input type="date" id="offerLeagueEndDate">
+            </label>
+          </div>
+          <div class="period-hint" id="leaguePeriodPreview"></div>
         </div>
         <label class="f">Data ważności
           <input type="date" id="offerExpiry" required>
@@ -232,13 +251,53 @@
   // Domyślna data ważności: +30 dni
   const d = new Date(); d.setDate(d.getDate() + 30);
   document.getElementById('offerExpiry').value = d.toISOString().slice(0, 10);
-  const nowMonth = new Date().toISOString().slice(0, 7);
-  const periodInput = document.getElementById('offerLeaguePeriod');
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  const firstDayOfMonth = new Date(y, m, 1).toISOString().slice(0, 10);
+  const lastDayOfMonth = new Date(y, m + 1, 0).toISOString().slice(0, 10);
+  const startDateInput = document.getElementById('offerLeagueStartDate');
   const endDateInput = document.getElementById('offerLeagueEndDate');
-  if (periodInput) periodInput.value = nowMonth;
-  // Domyślna data zakończenia edycji: ostatni dzień bieżącego miesiąca
-  const lastDayOfMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10);
+  const periodPreview = document.getElementById('leaguePeriodPreview');
+  if (startDateInput) startDateInput.value = firstDayOfMonth;
   if (endDateInput) endDateInput.value = lastDayOfMonth;
+
+  const MONTHS_PL = [
+    'Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec',
+    'Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'
+  ];
+
+  function detectLeaguePeriod(startStr, endStr) {
+    if (!startStr || !endStr) return '';
+    const s = new Date(startStr + 'T00:00:00');
+    const e = new Date(endStr + 'T00:00:00');
+    if (isNaN(s) || isNaN(e) || e < s) return 'Nieprawidłowy zakres dat';
+
+    const sIsFirst = s.getDate() === 1;
+    const lastOfEndMonth = new Date(e.getFullYear(), e.getMonth() + 1, 0).getDate();
+    const eIsLast = e.getDate() === lastOfEndMonth;
+    const monthsDiff = (e.getFullYear() - s.getFullYear()) * 12 + (e.getMonth() - s.getMonth()) + 1;
+
+    if (sIsFirst && eIsLast) {
+      if (monthsDiff === 1) {
+        return `Cały miesiąc: ${MONTHS_PL[s.getMonth()]} ${s.getFullYear()}`;
+      }
+      if (monthsDiff >= 2) {
+        const sLabel = s.getFullYear() === e.getFullYear()
+          ? MONTHS_PL[s.getMonth()]
+          : `${MONTHS_PL[s.getMonth()]} ${s.getFullYear()}`;
+        return `${monthsDiff} mies.: ${sLabel}–${MONTHS_PL[e.getMonth()]} ${e.getFullYear()}`;
+      }
+    }
+    return `Zakres: ${startStr} – ${endStr}`;
+  }
+
+  function updatePeriodPreview() {
+    if (!periodPreview || !startDateInput || !endDateInput) return;
+    periodPreview.textContent = detectLeaguePeriod(startDateInput.value, endDateInput.value);
+  }
+  startDateInput?.addEventListener('change', updatePeriodPreview);
+  endDateInput?.addEventListener('change', updatePeriodPreview);
+  updatePeriodPreview();
 
   const assignSel = document.getElementById('offerAssignment');
   const periodWrap = document.getElementById('leaguePeriodWrap');
@@ -408,7 +467,7 @@
 
       const assignmentType = document.getElementById('offerAssignment').value || 'catalog';
       const isLeague = assignmentType !== 'catalog';
-      const leaguePeriod = isLeague ? (document.getElementById('offerLeaguePeriod').value.trim() || nowMonth) : null;
+      const leaguePeriod = isLeague ? detectLeaguePeriod(startDateInput?.value, endDateInput?.value) : null;
       const leagueEndDate = isLeague ? (document.getElementById('offerLeagueEndDate').value || null) : null;
 
       db.offers.unshift({
@@ -438,7 +497,8 @@
       document.getElementById('offerCost').value = 15;
       document.getElementById('offerQty').value = 5;
       document.getElementById('offerExpiry').value = d.toISOString().slice(0, 10);
-      if (periodInput) periodInput.value = nowMonth;
+      if (startDateInput) startDateInput.value = firstDayOfMonth;
+      updatePeriodPreview();
       if (endDateInput) endDateInput.value = lastDayOfMonth;
       syncLeagueVisibility();
       render();

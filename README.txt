@@ -1,4 +1,4 @@
-WROAKTYW — System Voucherów i Kodów QR (v8)
+WROAKTYW — System Voucherów i Kodów QR (v9)
 
 ZAWARTOŚĆ PACZKI
 - schema.sql            — gotowa migracja dla Supabase (tabele + funkcje RPC + RLS)
@@ -40,3 +40,8 @@ NOWOŚĆ W v7
 NOWOŚĆ W v8
 - Przywrócono oryginalne rozmiary czcionek i marginesów z v6 (usunięto font-size: 16px oraz zmieniony padding kontenera).
 - Dodano maximum-scale=1, user-scalable=no w tagu viewport w admin-vouchery.html, aby Safari na iPhonie nie powiększało strony przy wpisywaniu.
+
+NOWOŚĆ W v9
+- Ujednolicono czcionki, rozmiary (13px etykiety, 15px pola) oraz wygląd select/input/date w panelu admina (usunięto systemowe różnice iOS Safari przez spójne appearance: none).
+- Zastąpiono pole tekstowe okresu ligi dwoma kalendarzami: Początek edycji ligi i Koniec edycji ligi.
+- System automatycznie rozpoznaje i opisuje zakres: np. 1.–31. jako „Cały miesiąc: Grudzień 2026”, a 1. grudnia – 31. stycznia jako „2 mies.: Grudzień 2026–Styczeń 2027”.
